@@ -1,90 +1,63 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, Field, field_validator
+
+PlatformName = Literal["Google", "LinkedIn", "X", "YouTube", "Instagram", "WhatsApp", "Facebook", "Email", "Threads"]
 
 
-class AnalysisRequest(BaseModel):
-    url: HttpUrl
+class DiscoveryRequest(BaseModel):
+    query: str = Field(min_length=5, max_length=500)
+
+    @field_validator("query")
+    @classmethod
+    def strip_query(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 5:
+            raise ValueError("query must contain at least 5 non-space characters")
+        return value
 
 
-class Brand(BaseModel):
+class Location(BaseModel):
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+
+
+class QueryIntent(BaseModel):
+    interest: str
+    audience: str
+    location: Location = Field(default_factory=Location)
+    target_type: Literal["individual", "business", "either"] = "either"
+    search_terms: list[str] = Field(default_factory=list, max_length=8)
+
+
+class SocialLink(BaseModel):
+    platform: PlatformName
+    link: str
+
+
+class Prospect(BaseModel):
     name: str
-    category: str
-    summary: str
-    products_and_services: list[str] = Field(default_factory=list)
+    location: str | None = None
+    social_link: list[SocialLink] = Field(default_factory=list)
+    relevance: float = Field(ge=0, le=1)
+    relevance_reason: str
+    evidence: list[str] = Field(default_factory=list)
 
 
-class Competitor(BaseModel):
-    name: str
-    website: str | None = None
-    overview: str
-    strengths: list[str] = Field(default_factory=list)
-    weaknesses_or_gaps: list[str] = Field(default_factory=list)
-    evidence_type: Literal["website_evidence", "ai_suggestion"]
+class PlatformStatus(BaseModel):
+    platform: PlatformName
+    status: Literal["ok", "no_results", "unavailable"]
+    result_count: int = 0
+    message: str | None = None
 
 
-class CompetitorAnalysis(BaseModel):
-    brand_overview: str
-    competitors: list[Competitor] = Field(default_factory=list)
-    brand_strengths: list[str] = Field(default_factory=list)
-    competitive_advantages: list[str] = Field(default_factory=list)
-    opportunities: list[str] = Field(default_factory=list)
-    note: str
-
-
-class SearchQuery(BaseModel):
+class DiscoveryResponse(BaseModel):
+    success: bool
     query: str
-    platforms: list[Literal["Google", "Facebook", "Instagram", "LinkedIn", "X"]]
-    intent: str
-    business_relevance: str
-    target_audience: str
-
-
-class SEOImprovements(BaseModel):
-    primary_keyword: str
-    secondary_keywords: list[str] = Field(default_factory=list)
-    long_tail_keywords: list[str] = Field(default_factory=list)
-    relevant_business_keywords: list[str] = Field(default_factory=list)
-    recommended_title: str
-    title_rationale: str
-    meta_description: str
-    supporting_content: list[str] = Field(default_factory=list)
-
-
-class Service(BaseModel):
-    name: str
-    description: str
-    target_industry: str
-    target_customer: str
-    main_benefit: str
-    evidence_type: Literal["website_evidence", "inferred_recommendation"]
-
-
-class TargetAudience(BaseModel):
-    primary_audience: list[str] = Field(default_factory=list)
-    secondary_audience: list[str] = Field(default_factory=list)
-    industries: list[str] = Field(default_factory=list)
-    business_types: list[str] = Field(default_factory=list)
-    customer_profiles: list[str] = Field(default_factory=list)
-    geography: list[str] = Field(default_factory=list)
-    customer_needs: list[str] = Field(default_factory=list)
-    interests: list[str] = Field(default_factory=list)
-    recommended_marketing_segments: list[str] = Field(default_factory=list)
-
-
-class Analysis(BaseModel):
-    competitor_analysis: CompetitorAnalysis
-    target_search_queries: list[SearchQuery] = Field(min_length=5, max_length=5)
-    seo_improvements: SEOImprovements
-    top_services: list[Service] = Field(min_length=1, max_length=5)
-    target_audience: TargetAudience
-
-
-class AnalysisResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    success: Literal[True] = True
-    website: str
-    brand: Brand
-    analysis: Analysis
-    content_sources: list[str]
+    understood_query: QueryIntent
+    total_prospects: int
+    prospects: list[Prospect]
+    platform_status: list[PlatformStatus]
+    discovery_sources: list[str]
     warnings: list[str] = Field(default_factory=list)

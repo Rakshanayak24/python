@@ -1,0 +1,32 @@
+@baseUrl = http://localhost:4000
+@contentType = application/json
+
+### Football audience
+POST {{baseUrl}}/prospect-discovery
+Content-Type: {{contentType}}
+
+{"query":"Football lovers in Washington DC in USA"}
+
+### Marketing agency owners
+POST {{baseUrl}}/prospect-discovery
+Content-Type: {{contentType}}
+
+{"query":"Digital marketing agency owners in New York USA"}
+
+### Startup founders
+POST {{baseUrl}}/prospect-discovery
+Content-Type: {{contentType}}
+
+{"query":"Startup founders in London UK"}
+
+### Cricket audience
+POST {{baseUrl}}/prospect-discovery
+Content-Type: {{contentType}}
+
+{"query":"Cricket lovers in Ahmedabad India"}
+
+### Restaurant owners
+POST {{baseUrl}}/prospect-discovery
+Content-Type: {{contentType}}
+
+{"query":"Restaurant owners in Dubai UAE"}

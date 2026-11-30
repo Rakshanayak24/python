@@ -1,21 +1,50 @@
-# AI Website Link Analysis API
+# AI Multi-Platform Prospect Discovery API
 
-A FastAPI service that fetches a public website, extracts readable page content, and asks an LLM for structured brand, competitor, search query, SEO, service, and audience analysis.
+FastAPI prototype that parses a natural-language prospect query, searches public indexed pages, filters matching results, extracts contact strings visible in search snippets, and returns structured JSON.
 
-## Features
+## Important scope and source limits
 
-- `POST /link-analysis` takes a website URL and returns typed JSON for all five assignment sections.
-- Uses the actual page title, meta description, headings, and text as evidence.
-- Rejects localhost/private/reserved destinations, credentials in URLs, nonstandard ports, and unsafe redirect targets (each redirect is checked again).
-- Limits page size, extracted text, request time, and redirect count.
-- Uses an OpenAI-compatible Chat Completions endpoint and validates every LLM field with Pydantic before returning it.
-- Competitors are explicitly labeled as AI suggestions unless supported by the submitted page. The API does not invent search volume or ranking data.
-- Short in-memory cache reduces repeated LLM calls. It is per process and expires; it is not a persistent data store.
-- `/docs` provides interactive OpenAPI documentation and `/health` is a deployment health check.
+The assessment asks for discovery across Google, LinkedIn, X, YouTube, Instagram, WhatsApp, Facebook, Email, and Threads. This prototype uses the **Brave Search API** as one authorized public web index and issues domain-scoped queries for each social platform. Google Custom Search JSON API is not available to new customers, so the `Google` slot represents broad public web discovery through Brave, not results retrieved from Google's index. This limitation is returned in warnings. The prototype does not call or scrape the social platforms directly, access private profiles, or bypass authentication. A returned URL is a search result and should be checked before treating it as a verified person/profile. The application reports per-platform failures and includes source URLs and snippets as evidence.
 
-## Run locally
+The current implementation does not use a separate official API for each social network. Search coverage depends on what the public search index has indexed and on the Brave API key/account. Contact extraction is limited to email/phone strings present in the returned result title/snippet; it does not guess addresses or visit private content. Phone values are represented as `tel:` links under the required `social_link` array. Name-only matches are not merged; duplicate records merge only on an exact extracted public email or phone match.
 
-Requires Python 3.11 or newer.
+## API
+
+`POST /prospect-discovery` on port 4000.
+
+```json
+{"query":"Football lovers in Washington DC in USA"}
+```
+
+Example curl:
+
+```bash
+curl -X POST http://localhost:4000/prospect-discovery \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"Startup founders in London UK"}'
+```
+
+The response includes `understood_query`, `total_prospects`, a `prospects` array with name/location/social links/relevance/evidence, and `platform_status` for all nine requested discovery surfaces. With unavailable credentials or provider failures, the API returns a clear error or per-platform unavailable status; it never invents prospects to fill the response.
+
+The assignment's five sample requests can be tried one at a time in `/docs`:
+
+```text
+Football lovers in Washington DC in USA
+Digital marketing agency owners in New York USA
+Startup founders in London UK
+Cricket lovers in Ahmedabad India
+Restaurant owners in Dubai UAE
+```
+
+No live sample results are included in this repository because they require a configured search API key; example names or contacts must not be fabricated.
+
+`examples/requests.http` contains runnable requests for the five prompts. `examples/response-shape.json` is a schema illustration only, not captured live output.
+
+Other routes: `GET /health` shows whether API credentials are configured; `GET /docs` is the interactive OpenAPI UI.
+
+## Run locally (PowerShell)
+
+Requires Python 3.11+.
 
 ```powershell
 py -m venv .venv
@@ -24,182 +53,71 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set a valid `OPENAI_API_KEY`. Then run:
+Put your provider keys in `.env`, then run:
 
 ```powershell
 uvicorn app.main:app --host 0.0.0.0 --port 4000 --reload
 ```
 
-Open `http://localhost:4000/docs`.
-
-## Request
-
-```http
-POST /link-analysis
-Content-Type: application/json
-```
-
-```json
-{
-  "url": "https://example.com"
-}
-```
-
-Example with curl:
-
-```bash
-curl -X POST http://localhost:4000/link-analysis \
-  -H 'Content-Type: application/json' \
-  -d '{"url":"https://example.com"}'
-```
-
-## Response shape
-
-The live output is validated against the Pydantic schemas in `app/schemas.py`. A shortened example follows; lists may contain more entries.
-
-```json
-{
-  "success": true,
-  "website": "https://example.com/",
-  "brand": {
-    "name": "Example Company",
-    "category": "Business category found on the page",
-    "summary": "Summary grounded in the submitted website content.",
-    "products_and_services": ["A service described on the site"]
-  },
-  "analysis": {
-    "competitor_analysis": {
-      "brand_overview": "Overview based on extracted page content.",
-      "competitors": [
-        {
-          "name": "Suggested competitor",
-          "website": "https://competitor.example",
-          "overview": "Potential competitor in a related category; verify independently.",
-          "strengths": ["Potentially broader offering"],
-          "weaknesses_or_gaps": ["Needs independent research"],
-          "evidence_type": "ai_suggestion"
-        }
-      ],
-      "brand_strengths": ["A differentiator stated on the submitted site"],
-      "competitive_advantages": ["A potential positioning advantage"],
-      "opportunities": ["A specific improvement suggestion"],
-      "note": "Competitor names and facts are suggestions, not independently researched findings."
-    },
-    "target_search_queries": [
-      {
-        "query": "example service for small business",
-        "platforms": ["Google", "LinkedIn"],
-        "intent": "Commercial research",
-        "business_relevance": "Matches a service described on the page.",
-        "target_audience": "Small business decision makers"
-      }
-    ],
-    "seo_improvements": {
-      "primary_keyword": "example service",
-      "secondary_keywords": ["related service"],
-      "long_tail_keywords": ["example service for small businesses"],
-      "relevant_business_keywords": ["business solution"],
-      "recommended_title": "Example Service for Small Businesses | Example Company",
-      "title_rationale": "Leads with the service and names the audience.",
-      "meta_description": "A concise description based on the actual page offering.",
-      "supporting_content": ["Create a detailed service landing page."]
-    },
-    "top_services": [
-      {
-        "name": "A service found on the site",
-        "description": "Short explanation grounded in the page.",
-        "target_industry": "Industry identified or marked as uncertain",
-        "target_customer": "Likely customer based on the offering",
-        "main_benefit": "Benefit described or reasonably inferred",
-        "evidence_type": "website_evidence"
-      }
-    ],
-    "target_audience": {
-      "primary_audience": ["Audience supported by website evidence"],
-      "secondary_audience": [],
-      "industries": [],
-      "business_types": [],
-      "customer_profiles": [],
-      "geography": [],
-      "customer_needs": [],
-      "interests": [],
-      "recommended_marketing_segments": []
-    }
-  },
-  "content_sources": ["https://example.com/"],
-  "warnings": [
-    "Competitor suggestions are AI-generated unless explicitly marked as website evidence; verify them independently.",
-    "Search queries are suggestions. No search volume or ranking data was retrieved."
-  ]
-}
-```
+Open `http://localhost:4000/docs` and send a request. Never commit `.env` or publish provider keys.
 
 ## Configuration
 
-| Variable | Default | Description |
-|---|---|---|
-| `OPENAI_API_KEY` | unset | Provider API key (required for analysis) |
-| `OPENAI_MODEL` | `gpt-6-luna` | Model ID sent to the configured endpoint |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
-| `REQUEST_TIMEOUT_SECONDS` | `20` | Website fetch timeout |
-| `LLM_TIMEOUT_SECONDS` | `60` | LLM timeout |
-| `MAX_PAGE_BYTES` | `1500000` | Maximum downloaded HTML size |
-| `MAX_CONTENT_CHARS` | `16000` | Maximum extracted text sent to the LLM |
-| `CACHE_TTL_SECONDS` | `900` | Per-process cache lifetime; set `0` to disable |
-| `CACHE_MAX_ENTRIES` | `128` | Maximum cached responses per process |
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `BRAVE_API_KEY` | Yes | — | Public web search API key |
+| `OPENAI_API_KEY` | No | — | Enables LLM query understanding and evidence-based relevance classification |
+| `OPENAI_MODEL` | No | `gpt-6-luna` | OpenAI-compatible model ID |
+| `OPENAI_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL |
+| `SEARCH_TIMEOUT_SECONDS` | No | `15` | Per-search timeout |
+| `LLM_TIMEOUT_SECONDS` | No | `30` | LLM timeout |
+| `MAX_RESULTS_PER_PLATFORM` | No | `5` | Results requested for each platform query |
+| `CACHE_TTL_SECONDS` | No | `300` | In-memory result cache lifetime; set `0` to disable |
 
-Although the setting is named `OPENAI_*`, any provider implementing the OpenAI Chat Completions request/response format can be configured using its base URL and model identifier. Provider-specific format differences may require adapting `app/services/llm_service.py`.
+Without `OPENAI_API_KEY`, a deterministic query fallback and keyword relevance filter run, and the response tells you that the LLM step was unavailable. Without `BRAVE_API_KEY`, the endpoint returns `503` because actual prospect discovery cannot happen.
 
-## Model and cost comparison
+## Discovery and deduplication flow
 
-Pricing below is USD per million text tokens on the providers' published standard API rates, checked **November 30, 2026**. Rates and model availability change; recheck the linked provider pages before deployment. The assignment app sends a single request with an estimated **6,000 input tokens** (prompt plus capped page content) and **1,500 output tokens**. These are planning estimates, not measured token counts or latency. Estimated costs use `input_tokens × input_rate + output_tokens × output_rate`.
+1. Validate query length with Pydantic.
+2. Parse audience, interest, target type, and location with the LLM when configured.
+3. Generate searches against a general web index and platform-specific public domains.
+4. Keep only records selected by evidence-based LLM classification (or the transparent keyword fallback).
+5. Build profile links from search result URLs only; collect public contacts only from result text.
+6. Merge records only when an exact public email or phone appears across records.
+7. Validate the response model and include evidence and platform status.
 
-| Provider / model | Input / output | Context | JSON support | Estimated call cost | Notes |
-|---|---:|---:|---|---:|---|
-| OpenAI `gpt-6-luna` | $0.05 / $0.25 | 1.05M tokens | Structured outputs supported | $0.000675 | Selected default: low published token price and native structured output support. |
-| Google Gemini 2.5 Flash | $0.30 / $2.50 | 1M tokens | JSON response mode supported | $0.00555 | Strong context capacity; more expensive for this estimated request at published standard rates. |
-| Anthropic Claude Haiku 5.5 | $0.10 / $0.50 (up to 100K input) | 200K tokens | Structured outputs available | $0.00135 | Low cost and latency-oriented; check whether provider interface integration is needed. |
+Search result titles/snippets can be incomplete or stale. The API's relevance score is a screening estimate, not identity verification. Review evidence and open the source before outreach.
 
-The cost comparison is arithmetic on the stated token assumption, not a benchmark. No accuracy evaluation or provider latency measurement was run for this take-home. The model choice is a practical initial default, not a claim of highest accuracy. Validate quality using a small set of representative sites before production use. Provider API prices can differ by tier, processing mode, caching, region, and billing rules; only standard text token rates are compared here.
+## LLM comparison and recommendation
 
-### Cost and quality controls
+Provider-published standard text prices checked **November 30, 2026**. For an estimated 2,500 input tokens and 500 output tokens per request, the token-only cost is calculated as `input × rate + output × rate`. These token counts, response times, and accuracy are estimates; this repository has no measured latency or accuracy benchmark. Search API charges are separate. Prices, model availability, and model IDs can change; recheck provider docs before use.
 
-- Remove scripts, navigation, styles, repeated text, and irrelevant markup before prompting.
-- Cap page bytes and prompt text; the application currently caps them at 1.5 MB and 16,000 characters.
-- Cache successful URL analyses for 15 minutes in-process; use shared storage plus content-aware cache keys for a multi-instance deployment.
-- Keep the response schema concise and request one analysis call per cache miss.
-- Measure token usage, latency, and factual grounding over a fixed evaluation set before changing models or claiming benchmark results.
-- For reliable competitor research, add a licensed search/market-data source and cite those records in output. Without it, this API labels competitor names as AI suggestions.
+| Provider/model | Input / output per 1M tokens | Context | Structured JSON | Estimated LLM cost/request |
+|---|---:|---:|---|---:|
+| OpenAI `gpt-6-luna` | $0.10 / $0.50 | 1.05M | Supported | $0.00050 |
+| Google Gemini 2.5 Flash | $0.30 / $2.50 | 1M | JSON response mode | $0.00200 |
+| Anthropic Claude Haiku 5.5 | $0.10 / $0.50 up to 100K input | 1M | Structured output/API JSON mode; verify endpoint | $0.00050 |
 
-## Error behavior and security
+**Initial recommendation: GPT-6 Luna.** It is a low-cost model with structured output support and a context window much larger than this prototype's prompt. Use it for intent parsing and batch relevance classification. Haiku 5.5 is a cost/latency-oriented alternative; Gemini 2.5 Flash is an alternative with large context. There is no evidence here that one model is more accurate than another for prospect matching; compare against a labeled query set before making an accuracy claim.
 
-- Invalid URL, private/local IP, or unsupported port: `400`.
-- Website too large: `413`; insufficient page text: `422`.
-- Website/LLM timeout: `504`; upstream/LLM failures: `502`.
-- Missing API key: `503`.
-- Outbound requests do not use environment proxy settings. Redirect destinations are revalidated and limited.
-- Do not commit `.env`; `.gitignore` excludes it. Rotate any key accidentally exposed in source control.
+Cost controls: cache repeated queries briefly, use one LLM classification request for a compact batch of search results, keep only snippets and needed fields, apply deterministic validation and deduplication in Python, and set per-platform result limits. One request may make nine search API calls; at Brave's published $5/1,000 request rate, nine searches are approximately $0.045 per API request, before any applicable credits/taxes. Reduce platform queries or results when budget matters.
 
-## Deploy with Render
+## Deployment
 
-1. Push this project to a GitHub repository without `.env`.
-2. In Render, choose **New + → Blueprint** and select the repository. `render.yaml` creates a Docker web service.
-3. Set the secret `OPENAI_API_KEY` in the service environment. Keep it secret; do not put it in the repository.
-4. Deploy and check `https://<your-service>.onrender.com/health`.
-5. Use `https://<your-service>.onrender.com/docs` for interactive API docs and `POST https://<your-service>.onrender.com/link-analysis` for requests.
+The included `Dockerfile` and `render.yaml` can be used as a Render blueprint:
 
-This repository does not contain a live demo URL; deployment requires your hosting account and provider API key.
+1. Push this public repository to GitHub.
+2. In Render, create a Blueprint from the repository.
+3. Set `BRAVE_API_KEY` (and optionally `OPENAI_API_KEY`) as secret environment values.
+4. Deploy, then verify `/health`, `/docs`, and `POST /prospect-discovery` on the live host.
 
-## Submission checklist
+No live demo is currently deployed. Do not claim a demo URL until you deploy and check it.
 
-- Publish the repository and make it public if required by the recruiter.
-- Add a screenshot or log from your own successful run and update the README with the actual demo URL.
-- Include the public repository, live demo, and `/docs` links in your submission.
-- Only share personal details or follow external social accounts if you have verified the opportunity and are comfortable doing so.
+## LLM and search references
 
-## References
-
-- Assignment: [Chivox AI Python Practical Test](https://github.com/chivoxai/practical-test/blob/main/link-analysis.md)
-- OpenAI model and pricing: [GPT-6 Luna model page](https://developers.openai.com/api/docs/models) and [API pricing](https://developers.openai.com/api/docs/pricing)
-- Gemini model pricing: [Gemini Developer API pricing](https://ai.google.dev/gemini-api/docs/pricing)
-- Anthropic Haiku pricing: [Claude Haiku](https://www.anthropic.com/claude/haiku)
+- Assignment: [AI-Powered Multi-Platform Prospect Discovery API](https://github.com/chivoxai/practical-test/blob/main/ai-prospect-discovery.md)
+- Brave Search API [web search docs](https://api-dashboard.search.brave.com/app/documentation/web-search) and [pricing](https://brave.com/search/api/)
+- OpenAI [GPT-6 Luna model](https://developers.openai.com/api/docs/models/gpt-6-luna)
+- Google [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+- Anthropic [Claude Haiku pricing and model notes](https://www.anthropic.com/claude/haiku)
+- Google [Custom Search JSON API availability and pricing](https://developers.google.com/custom-search/v1/overview)

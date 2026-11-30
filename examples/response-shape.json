@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "query": "Startup founders in London UK",
+  "understood_query": {
+    "interest": "startups",
+    "audience": "startup founders",
+    "location": {
+      "city": "London",
+      "state": null,
+      "country": "UK"
+    },
+    "target_type": "individual",
+    "search_terms": ["startup founder", "founder profile"]
+  },
+  "total_prospects": 0,
+  "prospects": [],
+  "platform_status": [
+    {"platform": "Google", "status": "no_results", "result_count": 0},
+    {"platform": "LinkedIn", "status": "no_results", "result_count": 0},
+    {"platform": "X", "status": "no_results", "result_count": 0},
+    {"platform": "YouTube", "status": "no_results", "result_count": 0},
+    {"platform": "Instagram", "status": "no_results", "result_count": 0},
+    {"platform": "WhatsApp", "status": "no_results", "result_count": 0},
+    {"platform": "Facebook", "status": "no_results", "result_count": 0},
+    {"platform": "Email", "status": "no_results", "result_count": 0},
+    {"platform": "Threads", "status": "no_results", "result_count": 0}
+  ],
+  "discovery_sources": ["Brave Search API public web index"],
+  "warnings": ["Illustrative schema only; configure credentials to see live results."]
+}
